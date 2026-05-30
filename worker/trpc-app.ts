@@ -54,10 +54,12 @@ const LedgerTemplateSchema = z.object({
   group: z.string(),
   color: ColorSchema.nullish(),
   notes: z.string().nullish(),
+  adminOnly: z.boolean().optional().default(false),
 })
 const LedgerEntrySchema = LedgerTemplateSchema.extend({
   multiplier: z.number(),
   timestamp: z.date().optional(),
+  templateId: ObjectIdSchema.optional(),
 })
 const LedgerShareSchema = z.object({
   email: z.string(),
@@ -341,9 +343,18 @@ export const appRouter = t.router({
     create: recordProc
       .input(LedgerEntrySchema.omit({ id: true }))
       .mutation(async ({ input, ctx }) => {
+        const { templateId, adminOnly, ...rest } = input
+        if (!canManageActivities(ctx.access)) {
+          if (!templateId) throw forbidden()
+          const tmpl = await ctx.prisma.ledgerTemplate.findUnique({
+            where: { ledgerId_id: { ledgerId: input.ledgerId, id: templateId } },
+            select: { adminOnly: true },
+          })
+          if (!tmpl || tmpl.adminOnly) throw forbidden()
+        }
         return await ctx.prisma.ledgerEntry.create({
           data: {
-            ...input,
+            ...rest,
             id: createId(),
             author: ctx.session.user.name,
             updates: {
@@ -371,7 +382,7 @@ export const appRouter = t.router({
     update: recordProc
       .input(PartialLedgerEntrySchema)
       .mutation(async ({ input, ctx }) => {
-        const { id, ...updateData } = input
+        const { id, templateId, adminOnly, ...updateData } = input
         return await ctx.prisma.ledgerEntry.update({
           where: { id },
           data: {

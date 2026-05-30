@@ -15,7 +15,8 @@ watch(data, (value) => {
     value.title === template.title &&
     value.value === template.value &&
     value.unit === template.unit &&
-    value.notes === template.notes
+    value.notes === template.notes &&
+    value.adminOnly === template.adminOnly
   )
   emit('update:dirty', dirty.value)
 })
@@ -79,6 +80,10 @@ function updateSuggestions(event: AutoCompleteCompleteEvent) {
         <label for="notes">Notes</label>
         <Textarea id="notes" v-model="data.notes" rows="4" auto-resize />
       </div>
+    </div>
+    <div class="flex gap-4 items-center">
+      <ToggleSwitch v-model="data.adminOnly" input-id="adminOnly" />
+      <label for="adminOnly">Admin only</label>
     </div>
     <Button fluid @click="emit('save', data)" :disabled="!dirty" type="submit"
       >Save Changes

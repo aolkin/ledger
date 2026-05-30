@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import type { CreateEntryInput, LedgerTemplate } from '../worker/router-types'
+import {
+  canManageActivities,
+  type CreateEntryInput,
+  type LedgerTemplate,
+} from '../worker/router-types'
 
 const { item } = defineProps<{
   item: LedgerTemplate
@@ -14,6 +18,13 @@ const adding = ref(false)
 
 const multiplier = ref(1)
 const total = computed(() => multiplier.value * item.value)
+
+const meta = useQueryMeta(item.ledgerId)
+const locked = computed(
+  () =>
+    item.adminOnly &&
+    !(meta.data.value?.access && canManageActivities(meta.data.value.access)),
+)
 
 const queryClient = useQueryClient()
 const ledgerQuery = useQueryEntries(item.ledgerId)
@@ -40,17 +51,28 @@ const addMutation = useMutation({
 const addActivity = () =>
   addMutation.mutate({
     ...item,
+    templateId: item.id,
     multiplier: multiplier.value,
     value: total.value,
   })
 </script>
 
 <template>
-  <button class="w-full" @click="adding = true">
+  <button
+    class="w-full"
+    :class="{ 'opacity-50 cursor-not-allowed': locked }"
+    :disabled="locked"
+    @click="adding = true"
+  >
     <Card
       class="text-center border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900"
     >
-      <template #title>{{ item.title }}</template>
+      <template #title>
+        <span class="inline-flex items-center justify-center gap-2">
+          <i v-if="item.adminOnly" class="pi pi-lock text-sm" />
+          {{ item.title }}
+        </span>
+      </template>
       <template #subtitle>per {{ item.unit }}</template>
       <template #footer>
         <Tag v-if="item.value > 0">+{{ item.value }} pts</Tag>
