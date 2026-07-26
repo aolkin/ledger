@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import type { Ref } from 'vue'
-import type { LedgerTemplate } from '../worker/router-types'
+import {
+  AccessLevel,
+  RecordLevelLabels,
+  type LedgerTemplate,
+} from '../worker/router-types'
 
 const { template } = defineProps<{ template: LedgerTemplate }>()
 const emit = defineEmits(['update', 'update:dirty', 'save'])
@@ -16,10 +20,17 @@ watch(data, (value) => {
     value.value === template.value &&
     value.unit === template.unit &&
     value.notes === template.notes &&
-    value.adminOnly === template.adminOnly
+    value.recordLevel === template.recordLevel
   )
   emit('update:dirty', dirty.value)
 })
+
+const recordLevelOptions = [
+  AccessLevel.READ,
+  AccessLevel.RECORD,
+  AccessLevel.WRITE,
+  AccessLevel.ADMIN,
+].map((value) => ({ value, label: RecordLevelLabels[value] }))
 
 const templateQuery = useQueryTemplates(template.ledgerId)
 const groups = computed(() =>
@@ -81,9 +92,17 @@ function updateSuggestions(event: AutoCompleteCompleteEvent) {
         <Textarea id="notes" v-model="data.notes" rows="4" auto-resize />
       </div>
     </div>
-    <div class="flex gap-4 items-center">
-      <ToggleSwitch v-model="data.adminOnly" input-id="adminOnly" />
-      <label for="adminOnly">Admin only</label>
+    <div class="flex gap-4">
+      <div class="flex flex-col gap-2 grow">
+        <label for="recordLevel">Who can record this</label>
+        <Select
+          id="recordLevel"
+          v-model="data.recordLevel"
+          :options="recordLevelOptions"
+          option-label="label"
+          option-value="value"
+        />
+      </div>
     </div>
     <Button fluid @click="emit('save', data)" :disabled="!dirty" type="submit"
       >Save Changes

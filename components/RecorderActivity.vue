@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import {
-  canManageActivities,
+  AccessLevel,
+  levelAtLeast,
   type CreateEntryInput,
   type LedgerTemplate,
 } from '../worker/router-types'
@@ -20,10 +21,16 @@ const multiplier = ref(1)
 const total = computed(() => multiplier.value * item.value)
 
 const meta = useQueryMeta(item.ledgerId)
+const restricted = computed(
+  () => (item.recordLevel as AccessLevel) !== AccessLevel.RECORD,
+)
 const locked = computed(
   () =>
-    item.adminOnly &&
-    !(meta.data.value?.access && canManageActivities(meta.data.value.access)),
+    !meta.data.value?.access ||
+    !levelAtLeast(
+      meta.data.value.access as AccessLevel,
+      item.recordLevel as AccessLevel,
+    ),
 )
 
 const queryClient = useQueryClient()
@@ -69,7 +76,7 @@ const addActivity = () =>
     >
       <template #title>
         <span class="inline-flex items-center justify-center gap-2">
-          <i v-if="item.adminOnly" class="pi pi-lock text-sm" />
+          <i v-if="restricted" class="pi pi-lock text-sm" />
           {{ item.title }}
         </span>
       </template>

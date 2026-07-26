@@ -7,6 +7,7 @@ import {
   AccessLevel,
   canManageActivities,
   canRecordActivities,
+  levelAtLeast,
   Session,
 } from './router-types'
 
@@ -54,7 +55,7 @@ const LedgerTemplateSchema = z.object({
   group: z.string(),
   color: ColorSchema.nullish(),
   notes: z.string().nullish(),
-  adminOnly: z.boolean().optional().default(false),
+  recordLevel: z.nativeEnum(AccessLevel).optional().default(AccessLevel.RECORD),
 })
 const LedgerEntrySchema = LedgerTemplateSchema.extend({
   multiplier: z.number(),
@@ -340,17 +341,21 @@ export const appRouter = t.router({
   }),
   entry: t.router({
     // LedgerEntry procedures
-    create: recordProc
+    // Uses ledgerProc (not recordProc) so a template with recordLevel=READ
+    // can be recorded by a viewer whose overall ledger access is READ.
+    // Per-template gate is enforced inline via levelAtLeast.
+    create: ledgerProc
       .input(LedgerEntrySchema.omit({ id: true }))
       .mutation(async ({ input, ctx }) => {
-        const { templateId, adminOnly, ...rest } = input
-        if (!canManageActivities(ctx.access)) {
-          if (!templateId) throw forbidden()
-          const tmpl = await ctx.prisma.ledgerTemplate.findUnique({
-            where: { ledgerId_id: { ledgerId: input.ledgerId, id: templateId } },
-            select: { adminOnly: true },
-          })
-          if (!tmpl || tmpl.adminOnly) throw forbidden()
+        const { templateId, recordLevel: _recordLevel, ...rest } = input
+        if (!templateId) throw forbidden()
+        const tmpl = await ctx.prisma.ledgerTemplate.findUnique({
+          where: { ledgerId_id: { ledgerId: input.ledgerId, id: templateId } },
+          select: { recordLevel: true },
+        })
+        if (!tmpl) throw forbidden()
+        if (!levelAtLeast(ctx.access, tmpl.recordLevel as AccessLevel)) {
+          throw forbidden()
         }
         return await ctx.prisma.ledgerEntry.create({
           data: {
@@ -382,7 +387,7 @@ export const appRouter = t.router({
     update: recordProc
       .input(PartialLedgerEntrySchema)
       .mutation(async ({ input, ctx }) => {
-        const { id, templateId, adminOnly, ...updateData } = input
+        const { id, templateId, recordLevel, ...updateData } = input
         return await ctx.prisma.ledgerEntry.update({
           where: { id },
           data: {
