@@ -21,8 +21,8 @@ const multiplier = ref(1)
 const total = computed(() => multiplier.value * item.value)
 
 const meta = useQueryMeta(item.ledgerId)
-const restricted = computed(
-  () => (item.recordLevel as AccessLevel) !== AccessLevel.RECORD,
+const restricted = computed(() =>
+  levelAtLeast(item.recordLevel as AccessLevel, AccessLevel.WRITE),
 )
 const locked = computed(
   () =>
