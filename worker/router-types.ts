@@ -16,6 +16,23 @@ export const AccessLevelLabels: Record<AccessLevel, string> = {
   [AccessLevel.READ]: 'Read Only',
 }
 
+const LEVEL_RANK: Record<AccessLevel, number> = {
+  [AccessLevel.READ]: 0,
+  [AccessLevel.RECORD]: 1,
+  [AccessLevel.WRITE]: 2,
+  [AccessLevel.ADMIN]: 3,
+}
+
+export const levelAtLeast = (level: AccessLevel, min: AccessLevel) =>
+  LEVEL_RANK[level] >= LEVEL_RANK[min]
+
+export const RecordLevelLabels: Record<AccessLevel, string> = {
+  [AccessLevel.READ]: 'Anyone with access',
+  [AccessLevel.RECORD]: 'Recorders and above',
+  [AccessLevel.WRITE]: 'Managers and above',
+  [AccessLevel.ADMIN]: 'Admins only',
+}
+
 export const canManageActivities = (level: AccessLevel) =>
   [AccessLevel.ADMIN, AccessLevel.WRITE].includes(level)
 

@@ -81,18 +81,19 @@ model LedgerMeta {
 }
 
 model LedgerTemplate {
-  ledgerId String
-  ledger   LedgerMeta  @relation(fields: [ledgerId], references: [id])
-  id       String      @id
-  title    String
-  value    Float
-  unit     String
-  group    String
-  color    String?
-  notes    String?
-  created  DateTime    @default(now())
-  updated  DateTime    @updatedAt
-  updates  UpdateLog[]
+  ledgerId    String
+  ledger      LedgerMeta  @relation(fields: [ledgerId], references: [id])
+  id          String      @id
+  title       String
+  value       Float
+  unit        String
+  group       String
+  color       String?
+  notes       String?
+  recordLevel String      @default("RECORD")
+  created     DateTime    @default(now())
+  updated     DateTime    @updatedAt
+  updates     UpdateLog[]
 
   @@index([ledgerId])
   @@unique([ledgerId, id])

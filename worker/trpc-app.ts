@@ -7,6 +7,7 @@ import {
   AccessLevel,
   canManageActivities,
   canRecordActivities,
+  levelAtLeast,
   Session,
 } from './router-types'
 
@@ -54,10 +55,12 @@ const LedgerTemplateSchema = z.object({
   group: z.string(),
   color: ColorSchema.nullish(),
   notes: z.string().nullish(),
+  recordLevel: z.nativeEnum(AccessLevel).optional().default(AccessLevel.RECORD),
 })
 const LedgerEntrySchema = LedgerTemplateSchema.extend({
   multiplier: z.number(),
   timestamp: z.date().optional(),
+  templateId: ObjectIdSchema.optional(),
 })
 const LedgerShareSchema = z.object({
   email: z.string(),
@@ -338,12 +341,25 @@ export const appRouter = t.router({
   }),
   entry: t.router({
     // LedgerEntry procedures
-    create: recordProc
+    // Uses ledgerProc (not recordProc) so a template with recordLevel=READ
+    // can be recorded by a viewer whose overall ledger access is READ.
+    // Per-template gate is enforced inline via levelAtLeast.
+    create: ledgerProc
       .input(LedgerEntrySchema.omit({ id: true }))
       .mutation(async ({ input, ctx }) => {
+        const { templateId, recordLevel: _recordLevel, ...rest } = input
+        if (!templateId) throw forbidden()
+        const tmpl = await ctx.prisma.ledgerTemplate.findUnique({
+          where: { ledgerId_id: { ledgerId: input.ledgerId, id: templateId } },
+          select: { recordLevel: true },
+        })
+        if (!tmpl) throw forbidden()
+        if (!levelAtLeast(ctx.access, tmpl.recordLevel as AccessLevel)) {
+          throw forbidden()
+        }
         return await ctx.prisma.ledgerEntry.create({
           data: {
-            ...input,
+            ...rest,
             id: createId(),
             author: ctx.session.user.name,
             updates: {
@@ -371,7 +387,7 @@ export const appRouter = t.router({
     update: recordProc
       .input(PartialLedgerEntrySchema)
       .mutation(async ({ input, ctx }) => {
-        const { id, ...updateData } = input
+        const { id, templateId, recordLevel, ...updateData } = input
         return await ctx.prisma.ledgerEntry.update({
           where: { id },
           data: {
